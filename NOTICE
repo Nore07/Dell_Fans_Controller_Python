@@ -1,0 +1,28 @@
+Dell Fans Controller (Python)
+Copyright 2026 Dell Fans Controller Python Contributors
+
+This product is a derivative work inspired by and partially based on ideas,
+IPMI command sequences, and project structure from the following upstream
+project:
+
+  dell_fans_controller
+  https://github.com/cw1997/dell_fans_controller
+  Copyright © 2020 cw1997
+  Licensed under the Apache License, Version 2.0
+
+Portions of this software, including but not limited to:
+  - Dell IPMI raw command sequences for fan control (0x30 0x30 ...)
+  - ipmitool path layout (Dell/SysMgt/bmc/ipmitool.exe)
+  - config.ini IPMI connection pattern
+  - Manual fan speed control workflow
+
+were derived from or informed by the upstream dell_fans_controller project.
+
+Additional features in this Python rewrite (not present in upstream) include:
+  - Automatic thermostat control with multi-source temperature curves
+  - CustomTkinter GUI, system tray, and autostart
+  - SQLite history logging and matplotlib trend charts
+  - Single-instance application behavior
+
+This NOTICE file is provided in compliance with Section 4(d) of the
+Apache License, Version 2.0.

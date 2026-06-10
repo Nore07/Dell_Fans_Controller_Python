@@ -1,0 +1,43 @@
+[ipmi]
+ip = 192.168.1.100
+user = root
+password = your_idrac_password
+
+[thermostat]
+promax = 70
+max = 65
+min = 55
+maxz = 30
+minz = 15
+interval = 10
+
+[thermostat_sources]
+cpu = 1
+inlet = 0
+exhaust = 0
+
+[inlet_thermostat]
+promax = 45
+max = 38
+min = 22
+maxz = 35
+minz = 15
+
+[exhaust_thermostat]
+promax = 65
+max = 55
+min = 35
+maxz = 40
+minz = 20
+
+[monitoring]
+fan_min_rpm = 360
+
+[logging]
+enabled = 1
+retention_days = 30
+
+[settings]
+mode = thermostat
+autostart = 0
+auto_monitor = 0

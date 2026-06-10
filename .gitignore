@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# 本地配置与敏感信息（勿提交真实密码）
+config.ini
+
+# 运行数据
+data/
+
+# PyInstaller 构建产物
+build/
+release/
+
+# IDE / Agent
+.idea/
+.vscode/
+.cursor/
+.claude/
+AGENTS.md
+
+# OS
+Thumbs.db
+Desktop.ini
