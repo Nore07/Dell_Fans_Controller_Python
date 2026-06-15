@@ -15,6 +15,7 @@ data/
 # PyInstaller 构建产物
 build/
 release/
+build_release.ps1
 
 # IDE / Agent
 .idea/

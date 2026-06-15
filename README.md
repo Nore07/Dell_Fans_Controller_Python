@@ -49,7 +49,7 @@
 ## 环境要求
 
 - **操作系统**：Windows 10 / 11（已在 Windows 10 测试）
-- **Python**：3.10 及以上（源码运行）；亦可使用 [`release/DellFanController/`](release/DellFanController/) 下的 Windows 可执行包
+- **Python**：3.10 及以上（源码运行）；亦可从 [GitHub Releases](https://github.com/Nore07/Dell_Fans_Controller_Python/releases) 下载 Windows 可执行包
 - **网络**：控制端能访问 iDRAC IP；服务器已开启 **IPMI over LAN**
 - **ipmitool**：`Dell/SysMgt/bmc/ipmitool.exe`（见下方说明）
 
@@ -119,16 +119,11 @@ pythonw main.py --minimized
 
 ### 方式 B：Windows 可执行包
 
-1. 进入 `release/DellFanController/` 目录
-2. 将 `ipmitool.exe` 放到 `Dell/SysMgt/bmc/`
-3. 复制 `config.ini.example` 为 `config.ini` 并填写 iDRAC 信息
-4. 双击 `DellFanController.exe` 启动
+从 [GitHub Releases](https://github.com/Nore07/Dell_Fans_Controller_Python/releases) 下载最新压缩包（如 `DellFanController-v1.0.1.rar`），解压后：
 
-重新打包可执行文件：
-
-```powershell
-.\build_release.ps1
-```
+1. 将 `ipmitool.exe` 放到 `Dell/SysMgt/bmc/`
+2. 复制 `config.ini.example` 为 `config.ini` 并填写 iDRAC 信息
+3. 双击 `DellFanController.exe` 启动
 
 ---
 
