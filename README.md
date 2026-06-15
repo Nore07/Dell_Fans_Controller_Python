@@ -75,7 +75,7 @@ Dell_Fans_Controller_Python/
 #### 1. 克隆仓库
 
 ```powershell
-git clone https://github.com/<your-username>/Dell_Fans_Controller_Python.git
+git clone https://github.com/Nore07/Dell_Fans_Controller_Python.git
 cd Dell_Fans_Controller_Python
 ```
 
