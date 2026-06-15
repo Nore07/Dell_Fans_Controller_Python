@@ -54,6 +54,7 @@ class AppConfig:
     mode: str = "thermostat"
     autostart: bool = False
     auto_monitor: bool = False
+    silent_start: bool = False
 
 
 def _parse_bool(value: str, default: bool = False) -> bool:
@@ -111,6 +112,12 @@ class ConfigManager:
             auto_monitor_val = autostart_val
         else:
             auto_monitor_val = _parse_bool(auto_monitor_raw, False)
+
+        silent_start_raw = settings.get("silent_start")
+        if silent_start_raw is None:
+            silent_start_val = autostart_val
+        else:
+            silent_start_val = _parse_bool(silent_start_raw, False)
 
         return AppConfig(
             ipmi=IpmiConfig(
@@ -170,6 +177,7 @@ class ConfigManager:
             mode=settings.get("mode", "thermostat"),
             autostart=autostart_val,
             auto_monitor=auto_monitor_val,
+            silent_start=silent_start_val,
         )
 
     def _default_sections(self) -> dict:
@@ -200,7 +208,12 @@ class ConfigManager:
             },
             "monitoring": {"fan_min_rpm": "360"},
             "logging": {"enabled": "1", "retention_days": "30"},
-            "settings": {"mode": "thermostat", "autostart": "0", "auto_monitor": "0"},
+            "settings": {
+                "mode": "thermostat",
+                "autostart": "0",
+                "auto_monitor": "0",
+                "silent_start": "0",
+            },
         }
 
     def _default_app_config(self) -> AppConfig:
@@ -273,6 +286,7 @@ class ConfigManager:
             "mode": config.mode,
             "autostart": "1" if config.autostart else "0",
             "auto_monitor": "1" if config.auto_monitor else "0",
+            "silent_start": "1" if config.silent_start else "0",
         }
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
         with self.config_path.open("w", encoding="utf-8") as handle:

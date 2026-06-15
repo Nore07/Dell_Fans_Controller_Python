@@ -277,14 +277,23 @@ class MainWindow(ctk.CTk):
         options_row.grid(row=6, column=0, columnspan=3, sticky="w", padx=20, pady=(0, 14))
         self.autostart_var = tk.BooleanVar(value=False)
         self.auto_monitor_var = tk.BooleanVar(value=False)
+        self.silent_start_var = tk.BooleanVar(value=False)
         self.autostart_checkbox = ctk.CTkCheckBox(
             options_row,
-            text="开机自启动（最小化到托盘）",
+            text="开机自启动",
             variable=self.autostart_var,
             font=FONTS["small"],
             command=self._on_autostart_toggle,
         )
         self.autostart_checkbox.pack(anchor="w")
+        self.silent_start_checkbox = ctk.CTkCheckBox(
+            options_row,
+            text="静默启动（启动后直接进入托盘后台）",
+            variable=self.silent_start_var,
+            font=FONTS["small"],
+            command=self._on_silent_start_toggle,
+        )
+        self.silent_start_checkbox.pack(anchor="w", pady=(6, 0))
         self.auto_monitor_checkbox = ctk.CTkCheckBox(
             options_row,
             text="启动后自动开始监听",
@@ -816,6 +825,8 @@ class MainWindow(ctk.CTk):
         self.app_config.autostart = autostart_on
         self.auto_monitor_var.set(cfg.auto_monitor)
         self.app_config.auto_monitor = cfg.auto_monitor
+        self.silent_start_var.set(cfg.silent_start)
+        self.app_config.silent_start = cfg.silent_start
 
         self.history_panel.refresh_from_store()
 
@@ -885,6 +896,7 @@ class MainWindow(ctk.CTk):
         self.app_config.mode = self.active_mode
         self.app_config.autostart = self.autostart_var.get()
         self.app_config.auto_monitor = self.auto_monitor_var.get()
+        self.app_config.silent_start = self.silent_start_var.get()
         self.config_manager.save(self.app_config)
 
     def _record_event(self, level: str, message: str) -> None:
@@ -924,20 +936,27 @@ class MainWindow(ctk.CTk):
         self.after(100, lambda: self.attributes("-topmost", False))
         self._update_tray_title()
 
+    def _should_start_in_background(self) -> bool:
+        return self._start_minimized or self.silent_start_var.get()
+
     def _apply_startup_options(self) -> None:
-        if self._start_minimized:
+        background = self._should_start_in_background()
+        if background:
             self.withdraw()
             self._update_tray_title()
         if self.auto_monitor_var.get() and not self._monitoring:
             self._start_monitoring()
-            if self._start_minimized:
-                self._set_footer("已最小化到托盘，监听已自动启动")
+            if background:
+                self._set_footer("已静默启动到托盘，监听已自动启动")
             else:
                 self._set_footer("监听已自动启动")
+        elif background:
+            self._set_footer("已静默启动到托盘")
 
     def _on_autostart_toggle(self) -> None:
         enabled = self.autostart_var.get()
         if enabled:
+            self.silent_start_var.set(True)
             self.auto_monitor_var.set(True)
         try:
             set_autostart_enabled(enabled)
@@ -946,12 +965,21 @@ class MainWindow(ctk.CTk):
             messagebox.showerror("开机自启动", str(exc))
             return
         self.app_config.autostart = enabled
+        self.app_config.silent_start = self.silent_start_var.get()
         self.app_config.auto_monitor = self.auto_monitor_var.get()
         self._persist_config()
         if enabled:
-            self._set_footer("已启用开机自启动，并已勾选启动后自动监听")
+            self._set_footer("已启用开机自启动，并已勾选静默启动与自动监听")
         else:
             self._set_footer("已关闭开机自启动")
+
+    def _on_silent_start_toggle(self) -> None:
+        self.app_config.silent_start = self.silent_start_var.get()
+        self._persist_config()
+        if self.silent_start_var.get():
+            self._set_footer("已启用：下次启动将直接进入托盘后台")
+        else:
+            self._set_footer("已关闭：下次启动将显示主窗口")
 
     def _on_auto_monitor_toggle(self) -> None:
         self.app_config.auto_monitor = self.auto_monitor_var.get()
@@ -1099,11 +1127,44 @@ class MainWindow(ctk.CTk):
 
     def _monitor_loop(self) -> None:
         controller = self._build_controller()
+        consecutive_failures = 0
         while self._monitoring and not self._stop_event.is_set():
-            self._poll_once(controller)
+            recovering = consecutive_failures > 0
+            try:
+                self._poll_once(controller, force_reapply=recovering)
+            except Exception as exc:  # noqa: BLE001 - 保持监听线程存活，等待 iDRAC 就绪
+                consecutive_failures += 1
+                err_msg = str(exc) or "读取传感器失败"
+                self.after(
+                    0,
+                    lambda m=err_msg, n=consecutive_failures: self._on_poll_failure(m, n),
+                )
+            else:
+                if consecutive_failures > 0:
+                    self.after(0, self._on_poll_recovered)
+                consecutive_failures = 0
+
             interval = max(3, int(self.interval_entry.get() or "10"))
+            if consecutive_failures > 0:
+                interval = min(interval, 5)
             if self._stop_event.wait(interval):
                 break
+
+    def _on_poll_failure(self, message: str, attempt: int) -> None:
+        if attempt == 1:
+            self._set_footer(f"读取失败，正在重试…（{message}）")
+            self._record_event("warning", f"读取传感器失败（将自动重试）: {message}")
+        elif attempt % 12 == 0:
+            self._set_footer(f"仍无法连接 iDRAC，继续重试…（{message}）")
+
+    def _on_poll_recovered(self) -> None:
+        mode_hint = ""
+        if self.active_mode == "thermostat":
+            mode_hint = "，已重新应用恒温调速"
+        elif self.active_mode == "manual":
+            mode_hint = "，已重新应用手动转速"
+        self._set_footer(f"传感器读取已恢复{mode_hint}")
+        self._record_event("info", f"传感器读取已恢复{mode_hint}")
 
     def _refresh_once(self) -> None:
         self._run_in_background(
@@ -1113,7 +1174,13 @@ class MainWindow(ctk.CTk):
             suppress_success=True,
         )
 
-    def _poll_once(self, controller: FanController, from_button: bool = False) -> None:
+    def _poll_once(
+        self,
+        controller: FanController,
+        from_button: bool = False,
+        *,
+        force_reapply: bool = False,
+    ) -> None:
         result = controller.refresh_sensors()
         if not result.ok:
             raise RuntimeError(result.stderr or "读取传感器失败")
@@ -1138,6 +1205,9 @@ class MainWindow(ctk.CTk):
         apply_message = ""
         fan_target: str | None = None
 
+        if force_reapply and self.active_mode in ("thermostat", "manual"):
+            controller.reset_last_target()
+
         if self.active_mode == "thermostat":
             decision_text = multi_decision.description
             fan_target = (
@@ -1150,7 +1220,17 @@ class MainWindow(ctk.CTk):
                     raise RuntimeError(apply_result.message)
                 self._record_event("info", apply_result.message)
         elif self.active_mode == "manual":
-            decision_text = "当前为手动模式，监听仅记录数据，不会自动改速"
+            if force_reapply:
+                percent = int(self.manual_slider.get())
+                fan_target = str(percent)
+                apply_result = controller.apply_target(percent)
+                apply_message = apply_result.message
+                decision_text = f"手动模式，已重新下发 {percent}%"
+                if not apply_result.ok:
+                    raise RuntimeError(apply_result.message)
+                self._record_event("info", apply_result.message)
+            else:
+                decision_text = "当前为手动模式，监听仅记录数据，不会自动改速"
         else:
             decision_text = "当前为 iDRAC 自动模式，程序不会干预风扇转速"
 

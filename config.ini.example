@@ -41,3 +41,4 @@ retention_days = 30
 mode = thermostat
 autostart = 0
 auto_monitor = 0
+silent_start = 0
